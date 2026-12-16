@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import torch
 import wandb
@@ -12,6 +13,9 @@ import wandb
 from dl_core.core.base_callback import Callback
 from dl_core.core.config_metadata import config_field
 from dl_core.core.registry import register_callback
+
+if TYPE_CHECKING:
+    from dl_core.execution.monitoring import MetricResult
 
 
 def _to_json_safe(value: Any) -> Any:
@@ -67,6 +71,7 @@ def _extract_scalars(logs: dict[str, Any] | None) -> dict[str, float]:
 class WandbCallback(Callback):
     """Log training metadata and epoch metrics to Weights & Biases."""
 
+    scope = "main_rank"
     CONFIG_FIELDS = Callback.CONFIG_FIELDS + [
         config_field(
             "project",
@@ -141,6 +146,9 @@ class WandbCallback(Callback):
         self.notes = notes
         self.log_config = log_config
         self.run: Any | None = None
+        self._evaluations: dict[str, set[str | int]] = {}
+        self._uploaded_manifest: Path | None = None
+        self._iteration_metric_defined = False
         self._rl_step_metric_defined = False
         self._rl_metric_names: set[str] = set()
 
@@ -190,8 +198,11 @@ class WandbCallback(Callback):
         if self.run is not None:
             return
 
+        self._evaluations.clear()
+        self._uploaded_manifest = None
         self.run = wandb.init(**self._resolve_run_init_kwargs())
         self._rl_step_metric_defined = False
+        self._iteration_metric_defined = False
         self._rl_metric_names.clear()
         self._write_tracking_session()
 
@@ -207,6 +218,7 @@ class WandbCallback(Callback):
 
         session_data = {
             "backend": "wandb",
+            "callback_id": getattr(self, "callback_id", "wandb"),
             "entity": getattr(self.run, "entity", None),
             "project": getattr(self.run, "project", None),
             "sweep_name": getattr(self.run, "group", None),
@@ -215,6 +227,28 @@ class WandbCallback(Callback):
             "url": getattr(self.run, "url", None),
         }
         artifact_manager.save_tracking_session(session_data)
+
+    def on_snapshot(
+        self,
+        split: str,
+        index: int,
+        evaluation_id: str | int,
+        results: Mapping[str, MetricResult],
+    ) -> None:
+        """Publish valid outputs once, even when several evaluations share a step."""
+        if not self.is_main_process() or self.run is None:
+            return
+        seen = self._evaluations.setdefault(split, set())
+        if evaluation_id in seen:
+            return
+        seen.add(evaluation_id)
+        scalars = {
+            key: result.value
+            for key, result in results.items()
+            if result.value is not None
+        }
+        if scalars:
+            self._log_iteration(scalars, index)
 
     def on_epoch_end(self, epoch: int, logs: dict[str, Any] | None = None) -> None:
         """Log scalar epoch metrics to W&B."""
@@ -226,8 +260,24 @@ class WandbCallback(Callback):
             return
 
         scalars = _extract_scalars(logs)
-        if scalars:
+        if self._evaluations:
+            scalars = {
+                key: value
+                for key, value in scalars.items()
+                if key.partition("/")[0] not in self._evaluations
+            }
+            if scalars:
+                self._log_iteration(scalars, epoch)
+        elif scalars:
             wandb.log(scalars, step=epoch)
+
+    def _log_iteration(self, scalars: dict[str, float], index: int) -> None:
+        """Allow multiple evaluations at one iteration without rewinding W&B's step."""
+        if not self._iteration_metric_defined:
+            wandb.define_metric("dl_core/iteration")
+            wandb.define_metric("*", step_metric="dl_core/iteration")
+            self._iteration_metric_defined = True
+        wandb.log({**scalars, "dl_core/iteration": index})
 
     def on_episode_end(
         self,
@@ -303,3 +353,31 @@ class WandbCallback(Callback):
             wandb.finish(exit_code=exit_code)
         finally:
             self.run = None
+
+    def on_checkpoint(self, epoch: int, metrics: dict[str, Any]) -> None:
+        """Upload only files covered by a published recovery manifest."""
+        super().on_checkpoint(epoch, metrics)
+        if not self.is_main_process() or self.run is None:
+            return
+        recovery = getattr(self.trainer, "recovery", None)
+        manifest = getattr(recovery, "latest_manifest", None)
+        if manifest is None or manifest == self._uploaded_manifest:
+            return
+
+        from dl_core.recovery.store import committed_files
+
+        try:
+            files = committed_files(manifest)
+            artifact = wandb.Artifact(
+                f"recovery-{self.run.id}",
+                type="checkpoint",
+                metadata={"iteration": epoch, "generation": manifest.parent.name},
+            )
+            for path in files:
+                name = path.relative_to(manifest.parent).as_posix()
+                artifact.add_file(str(path), name=name)
+            self.run.log_artifact(artifact)
+        except Exception as exc:
+            self.logger.warning(f"Failed to upload recovery {manifest}: {exc}")
+            return
+        self._uploaded_manifest = manifest

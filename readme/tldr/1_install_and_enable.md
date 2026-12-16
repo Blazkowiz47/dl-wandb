@@ -17,4 +17,5 @@ Then:
 1. Run `wandb login`
 2. Fill in the W&B callback block in `configs/base.yaml` if you want a custom
    project or entity
-3. Run `uv run dl-run --config configs/base.yaml`
+3. Run `uv run dl-run --config configs/base.yaml --validate-only`
+4. Implement your dataset wrapper before launching training

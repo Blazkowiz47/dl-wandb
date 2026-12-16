@@ -10,6 +10,10 @@ framework while still allowing users to install it through
 Current release: `deep-learning-wandb==0.0.17`.
 Requires `deep-learning-core>=0.1.8,<0.2`.
 
+For the unreleased source checkout, use the matching `dl-core` checkout.
+The [named callback and recovery integration](readme/technical/1_callback_and_scaffold.md)
+uses the structured scaffold, snapshot and recovery APIs in that checkout.
+
 ## What's New in 0.0.17?
 
 - W&B logs omit invalid scalar metrics and finish runs with explicit terminal
@@ -76,8 +80,8 @@ Concrete experiment flow:
 uv init
 uv add deep-learning-wandb
 uv run dl-init --root-dir . --with-wandb
-uv run dl-run --config configs/base.yaml
-uv run dl-sweep experiments/lr_sweep.yaml
+uv run dl-run --config configs/base.yaml --validate-only
+uv run dl-sweep experiments/lr_sweep.yaml --preview
 ```
 
 The W&B project defaults to the repository root name unless
@@ -89,7 +93,8 @@ run group unless `tracking.sweep_name` overrides it.
 - the `wandb` callback for local training runs
 - epoch, RL episode, algorithm-update, and evaluation metric logging, with RL
   series indexed by the environment-transition `global_step`
-- epoch metrics aligned with the trainer and `history.json` epoch index
+- finalized metrics once per split and evaluation ID on the trainer's iteration axis
+- W&B checkpoint artifacts containing verified, committed recovery files
 - nonzero W&B exit codes for failed and interrupted runs, with the exact
   terminal state retained in the run summary
 - `dl-init --with-wandb` scaffold support
