@@ -3,6 +3,15 @@
 The main README shows only the latest release. This page preserves the
 release-by-release changes.
 
+## 0.0.18
+
+- The W&B callback logs valid values from finalized evaluations once per
+  split and evaluation ID, and verifies committed recovery artifacts.
+- The scaffold extension
+  adds a named callback and preserves existing project settings.
+- Generated projects require `deep-learning-wandb>=0.0.18,<0.1` and the
+  package requires `deep-learning-core>=0.1.17,<0.2`.
+
 ## 0.0.17
 
 - W&B logging skips invalid scalar metrics and finishes runs with explicit

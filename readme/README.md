@@ -1,13 +1,13 @@
 # dl-wandb Documentation
 
-Current public release: `deep-learning-wandb==0.0.17`, requiring
-`deep-learning-core>=0.1.8,<0.2`.
+`deep-learning-wandb==0.0.18` requires `deep-learning-core>=0.1.17,<0.2`.
 
-## What's New in 0.0.17?
+## What's New in 0.0.18?
 
-- invalid scalar metrics are omitted, and runs finish with an explicit
-  terminal status
-- the package uses dl-core 0.1.8 for runtime extension registration
+- The W&B callback logs valid values from finalized evaluations once per
+  split and evaluation ID, and verifies committed recovery artifacts.
+- The [scaffold extension](technical/1_callback_and_scaffold.md)
+  adds a named callback and preserves existing project settings.
 
 - [Release History](../RELEASES.md)
 - [`dl-core`](https://github.com/Blazkowiz47/dl-core)

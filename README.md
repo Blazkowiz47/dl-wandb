@@ -7,19 +7,17 @@ Public Weights & Biases integration layer for `deep-learning-core`.
 framework while still allowing users to install it through
 `deep-learning-core[wandb]`.
 
-Current release: `deep-learning-wandb==0.0.17`.
-Requires `deep-learning-core>=0.1.8,<0.2`.
+`deep-learning-wandb==0.0.18` requires `deep-learning-core>=0.1.17,<0.2`.
 
-For the unreleased source checkout, use the matching `dl-core` checkout.
-The [named callback and recovery integration](readme/technical/1_callback_and_scaffold.md)
-uses the structured scaffold, snapshot and recovery APIs in that checkout.
+For local development before publication, keep this repository beside
+`dl-core/`. The development lock uses the matching core checkout.
 
-## What's New in 0.0.17?
+## What's New in 0.0.18?
 
-- W&B logs omit invalid scalar metrics and finish runs with explicit terminal
-  status
-- runtime extension registration and scaffold setup work with dl-core 0.1.8
-- the development PyTorch requirement is `torch>2.3` without an upper cap
+- The W&B callback logs valid values from finalized evaluations once per
+  split and evaluation ID, and verifies committed recovery artifacts.
+- The [scaffold extension](readme/technical/1_callback_and_scaffold.md)
+  adds a named callback and preserves existing project settings.
 
 Previous versions are recorded in the [release history](RELEASES.md).
 

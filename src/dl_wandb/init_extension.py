@@ -54,7 +54,7 @@ class WandbInitExtension(InitExtension):
                 "Upgrade deep-learning-core to a version with structured scaffold "
                 "support before running dl-init --with-wandb."
             )
-        context.add_dependency("deep-learning-wandb")
+        context.add_dependency("deep-learning-wandb>=0.0.18,<0.1")
         context.add_gitignore_patterns(
             ".env",
             ".env.*",
