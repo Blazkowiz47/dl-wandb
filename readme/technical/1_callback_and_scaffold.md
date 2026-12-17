@@ -13,7 +13,7 @@ callback registration to happen before trainer setup.
 It also adds a `WANDB_API_KEY` placeholder to `.env.example` if missing and
 ignores real environment files and local `wandb/` run data.
 
-With matching source checkouts, the extension adds the following named
+With dl-core 0.1.17 or later, the extension adds the following named
 callback to `configs/base.yaml`. It merges missing settings into existing
 mappings and rejects a conflicting sweep backend.
 

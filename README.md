@@ -9,9 +9,6 @@ framework while still allowing users to install it through
 
 `deep-learning-wandb==0.0.18` requires `deep-learning-core>=0.1.17,<0.2`.
 
-For local development before publication, keep this repository beside
-`dl-core/`. The development lock uses the matching core checkout.
-
 ## What's New in 0.0.18?
 
 - The W&B callback logs valid values from finalized evaluations once per
